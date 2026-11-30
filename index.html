@@ -270,8 +270,39 @@ function showEnd() {
     <p>${extra === null ? "" : extra <= 0 ? "You matched the pro route!" : `${extra} blocks longer than the pro. Try another order?`}</p>`, "Play again");
 }
 
+// --- Trailer mode (index.html?trailer): title card, then a bot rides the pro route at watching speed
+function bfsStep(from, to) {
+  const k = p => `${p.c},${p.r}`, prev = new Map([[k(from), null]]), queue = [from];
+  while (queue.length) {
+    const p = queue.shift();
+    if (same(p, to)) break;
+    for (const n of neighbors(p)) if (!prev.has(k(n)) && canMove(p, n)) { prev.set(k(n), p); queue.push(n); }
+  }
+  let cur = to;
+  while (!same(prev.get(k(cur)), from)) cur = prev.get(k(cur));
+  return cur;
+}
+async function playTrailer() {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  document.getElementById("card").innerHTML = `
+    <h2>🚲 Bike Rush NYC</h2>
+    <p>Deliver 5 orders across Chelsea.<br>Dodge surprise 🚧 closures.<br>Get back to 🏁 in the fewest blocks.</p>
+    <p><b>Can you beat 46?</b></p>`;
+  await wait(3500);
+  document.getElementById("go")?.remove();
+  state = newState(); state.startMs = performance.now(); draw();
+  document.getElementById("overlay").classList.add("hidden");
+  const plan = [0, 3, 1, 4, 2];   // the pro route: Pizza > Bagels > Tacos > Dumplings > Ramen
+  while (!state.over) {
+    const next = plan.find(i => state.orders[i].status === "waiting");
+    const target = state.carrying !== null ? state.orders[state.carrying].cust : (next === undefined ? DEPOT : state.orders[next].rest);
+    onCornerClick(bfsStep(state.bike, target));
+    await wait(370);
+  }
+}
+
 draw();
-showStart();
+if (new URLSearchParams(location.search).has("trailer")) playTrailer(); else showStart();
 </script>
 </body>
 </html>
